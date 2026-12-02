@@ -3,7 +3,7 @@
 [中文](README.md) | [English](README_en.md) | [返回项目主页](../README.md)
 
 `car_firmware` 是 WL1 轮腿机器人的车体端固件，目标芯片为
-STM32F411CEU6。固件读取 MPU6050 和左右轮编码器，运行串级 PID 控制，
+STM32F411CEU6。固件读取 ICM-42688-P 和左右轮编码器，运行串级 PID 控制，
 驱动 TB6612 双路直流电机与两路腿部舵机，默认通过 USART1 蓝牙串口接收遥控命令，nRF24L01+ 可选。
 
 当前运行路径使用 STM32 HAL、FreeRTOS 和 C++23：
@@ -141,7 +141,7 @@ HLA 是兼容后端，只用于已确认属于测量误报的调试器；其他 
 [app] WL1 startup begin
 [task][ OK ] Heartbeat
 [init][ OK ] command-uart
-[init][FAIL] imu-mpu6050
+[init][FAIL] imu-icm42688p
 ...
 [app] state=init-failed control=off hw_fail=... task_fail=0
 ```
@@ -155,7 +155,7 @@ FreeRTOS 调度器启动后，`AppBootstrap` 才调用 C++ 组合入口 `CPP_Mai
 `Component/UserApp/main.cpp` 直接按以下顺序初始化硬件模块：
 
 1. USART1 命令接收；
-2. MPU6050；
+2. ICM-42688-P；
 3. 左编码器；
 4. 右编码器；
 5. TB6612 轮电机 PWM；
@@ -198,7 +198,7 @@ PC13 LED 按低电平点亮处理。一个“闪”表示约 120 ms 亮，模式
 
 1. 断开电机功率或架空车轮，只给逻辑部分和 ST-Link 供电；
 2. 确认 USART1 能收到启动日志；
-3. 执行 `showimu -y`，静止时观察姿态值是否稳定；
+3. 执行 `control off` 和 `showimu -y`。分别俯仰和侧倾车身，核对 Pitch 和 Roll 的轴向及正负号。确认后执行 `showimu -n`，保持轮电机功率断开，在平衡姿态执行 `control on` 以继续检查。
 4. 执行 `showrpm -y`，手动转动车轮，确认左右编码器有响应；
 5. 给舵机供电，使用 `legheight 44.5` 检查两侧方向和机械限位；
 6. 连接蓝牙客户端，先发送速度、转向和横滚归零的运动命令，再用 `controlstate` 检查目标值；
@@ -226,22 +226,24 @@ PCB 打板文件与原理图 PDF 见[项目主页的硬件资料](../README.md#�
 PA15 不是常见的 USART1_TX 默认引脚；接串口工具时应以本表和
 `Core/Src/usart.c` 为准。
 
-### MPU6050
+### ICM-42688-P
 
-| 信号 | MCU 引脚 | 参数 |
-| --- | --- | --- |
-| SCL | PB6 | I2C1，400 kHz |
-| SDA | PB7 | I2C1，400 kHz |
-| Address | — | 7-bit `0x68`（驱动中使用左移后的 `0xD0`） |
+原理图第 1 页的 U3 是 GY-521，**U3 的 1 脚为 +5 V**。换装时按模块丝印接线。ICM-42688-P 芯片的 VDD 和 VDDIO 均为 1.71–3.6 V。只有在模块规格明确支持 5 V 输入，且主机侧 I²C 电平为 3.3 V 时，才可沿用 U3 的 +5 V 供电。[WL1 原理图](../hardware/wheeled-legged_Robot-WL1-schematics.pdf) · [TDK 数据手册，第 20–21 页](https://product.tdk.com/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf#page=20)
 
-当前配置为陀螺仪 ±1000 °/s、加速度计 ±4 g，X 轴陀螺仪 PLL 时钟。
-为保持原平衡控制的反馈时序，使用 DLPF=0、SMPLRT_DIV=9，传感器寄存器以 800 Hz
-更新；主控每 10 ms 读取一次，VQF 仍按 100 Hz 更新，不按 800 Hz 积分。
-初始化复位传感器并回读配置；每次以 14 字节连续读取同一帧加速度与角速度，
-I²C 超时为 5 ms。移除了固定板级零偏，使用 VQF 自带的零偏估计，
-将估计限幅设为 ±5 °/s 以覆盖本板约 3.4 °/s 的 Z 轴零偏；启动后保持静止让估计收敛。
-普通 `control off` 关闭输出时继续姿态融合，`control on` 保留已估计零偏并重新经过
-500 ms 稳定门控。安装模式及独占维护仍可暂停融合。
+| 模块信号 | WL1 接法 |
+| --- | --- |
+| VDD / 3V3 | 对于 3.3 V 供电模块，从主板 3V3 取电 |
+| GND | U3 第 2 脚，与主控共地 |
+| SCL / SCLK | U3 第 3 脚，PB6，I²C1，400 kHz |
+| SDA / SDI | U3 第 4 脚，PB7，I²C1，400 kHz |
+| CS | 接 3.3 V（模块 VDDIO）以使用 I²C |
+| SDO / AD0 | 接 GND 选择七位地址 `0x68`，接 VDDIO 选择 `0x69`。可使用模块自带的地址跳线或电阻 |
+
+PB6/PB7 为开漏输出，固件关闭了内部上拉。确认模块板载或总线外接的 SDA/SCL 上拉接到 3.3 V。驱动轮询读取，INT 引脚无需连接。
+
+驱动探测两个地址，并检查寄存器 `WHO_AM_I`（`0x75`）返回 `0x47`。陀螺仪和加速度计均以 1 kHz 更新，量程分别为 ±1000 °/s 和 ±4 g。主控每 10 ms 连续读取 12 字节的六轴数据，传给 HAL 的读写超时参数为 5 ms。VQF 按 100 Hz 更新并在线估计陀螺零偏。
+
+`kBodyAxes` 按机体 X、Y、Z 的顺序指定对应的传感器轴，默认 `{1, 2, 3}` 假定新模块的三个正轴与原机体坐标系一致。若模块旋转安装，按实际方向更改轴序和符号，保持右手坐标系。断开电机功率后用 `control off`、`showimu -y` 检查俯仰和侧倾时的轴与正负方向。`control on` 保留零偏估计，并重新经过 500 ms 稳定门控。[板级轴映射](Component/Bsp/BoardImu.cpp)
 
 ### 电机与编码器
 
@@ -346,7 +348,7 @@ car_firmware/
 │   ├── Application/               # 初始化报告、AppTask、运行状态、纯按键状态机
 │   ├── Bsp/                       # 板级硬件门面、稳定模块 ID 与名称
 │   ├── HardWare/
-│   │   ├── IMU/                  # MPU6050 与 VQF
+│   │   ├── IMU/                  # ICM-42688-P 驱动与 VQF
 │   │   ├── Motor/                # 编码器、TB6612、舵机
 │   │   ├── OLED/                 # 当前未启用的 OLED 驱动
 │   │   └── Telecontrol/          # nRF24L01+ 驱动

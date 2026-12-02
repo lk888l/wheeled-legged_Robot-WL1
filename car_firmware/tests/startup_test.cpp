@@ -20,7 +20,7 @@ constexpr uint32_t attempted_hardware = bsp::kAllHardwareMask &
 constexpr size_t initialized_modules = radio_enabled ? 8U : 7U;
 
 constexpr std::array<const char*, 8U> module_names{
-    "command-uart", "imu-mpu6050", "left-encoder", "right-encoder",
+    "command-uart", "imu-icm42688p", "left-encoder", "right-encoder",
     "wheel-motor", "left-servo", "right-servo", "radio-nrf24"};
 constexpr std::array<const char*, 5U> task_names{
     "Heartbeat", "CommandService", "ServoControl", "MotionControl", "ButtonA0"};

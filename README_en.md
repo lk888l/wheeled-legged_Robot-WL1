@@ -25,7 +25,7 @@ wheeled-legged_Robot-WL1/
 
 | Directory | Main contents | Entry point |
 | --- | --- | --- |
-| `car_firmware/` | MPU6050, encoders, cascaded PID, motors, servos, Bluetooth remote control, and serial-port tuning | [Car firmware README](car_firmware/README_en.md) |
+| `car_firmware/` | ICM-42688-P, encoders, cascaded PID, motors, servos, Bluetooth remote control, and serial-port tuning | [Car firmware README](car_firmware/README_en.md) |
 | `hardware/` | PCB Gerber fabrication archive and hardware schematic PDF | [Hardware Files](#hardware-files) |
 | `simulation/` | Python/MATLAB LQR parameter calculation and four-bar leg-kinematics visualization | The "Simulation Tools" section below |
 | `vofa_host_tools_cfg/` | VOFA+ command group `vofa.cmds.json` and panel layout `vofa_tab.json` | The "VOFA+ Tuning Configuration" section below |

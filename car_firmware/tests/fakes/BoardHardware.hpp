@@ -6,6 +6,7 @@
 #include <vector>
 #include "task.h"
 #include "HardwareModule.hpp"
+#include "ImuAttitude.hpp"
 #include "etl/format.h"
 #include "etl/string.h"
 #include "etl/string_view.h"
@@ -66,16 +67,15 @@ public:
     }
 };
 
-class MPU6050 {
+class FakeBoardImu {
 public:
-    struct EulerAngle { double Roll{}, Pitch{}, Yaw{}; };
     bool healthy{true};
-    EulerAngle reading{0.0, -9.5, 0.0};
+    bsp::EulerAngles reading{0.0, -9.5, 0.0};
     std::array<double, 3U> gyro_reading{};
     std::vector<TickType_t> samples;
     unsigned fusion_resets{};
     void resetFusion() { ++fusion_resets; }
-    bool getEulerAngleGyro(EulerAngle& angle, double* gyro)
+    bool getEulerAngleGyro(bsp::EulerAngles& angle, double* gyro)
     {
         assert(fake_rtos::critical_depth == 0); // HAL must run outside critical sections.
         samples.push_back(fake_rtos::now);
@@ -155,7 +155,7 @@ public:
     { return {0x01234567U, 0x89ABCDEFU, 0x10203040U}; }
     LkUart<>& command_uart() { return uart_; }
     NRF24L01P& radio() { return radio_; }
-    MPU6050& imu() { return imu_; }
+    FakeBoardImu& imu() { return imu_; }
     HallEncoder& left_encoder() { return left_encoder_; }
     HallEncoder& right_encoder() { return right_encoder_; }
     TB6612& wheel_motor() { return wheel_motor_; }
@@ -179,7 +179,7 @@ private:
     }
     LkUart<> uart_;
     NRF24L01P radio_;
-    MPU6050 imu_;
+    FakeBoardImu imu_;
     HallEncoder left_encoder_, right_encoder_;
     TB6612 wheel_motor_;
     Servo left_servo_, right_servo_;

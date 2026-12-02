@@ -292,7 +292,7 @@ nRF 遥测默认四个槽为 Roll、Pitch、Yaw、Angle `Kp`，约每 100 ms 发
 status=init-failed control=off hw_fail=130 task_fail=0
 ```
 
-硬件位从 bit 0 起依次表示 USART1 命令接收、MPU6050、左编码器、右编码器、
+硬件位从 bit 0 起依次表示 USART1 命令接收、ICM-42688-P、左编码器、右编码器、
 轮电机 PWM、左舵机、右舵机、nRF24L01+。任务位从 bit 0 起依次表示
 Heartbeat、CommandService、ServoControl、MotionControl、ButtonA0。ButtonA0
 是可选业务任务，其失败 bit 4 不阻止控制任务运行。按键接入见 [PA0 按键](button-a0.md)。

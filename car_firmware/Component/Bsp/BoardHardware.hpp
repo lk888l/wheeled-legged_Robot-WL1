@@ -3,10 +3,10 @@
 #include <array>
 #include <cstdint>
 
+#include "BoardImu.hpp"
 #include "HardwareModule.hpp"
 #include "HallEncoder.h"
 #include "LkUart.hpp"
-#include "MPU6050.h"
 #include "NRF24L01P.hpp"
 #include "Servo.hpp"
 #include "TB6612.h"
@@ -42,7 +42,7 @@ public:
     void set_status_led(bool on);
 
     LkUart<>& command_uart() { return command_uart_; }
-    MPU6050& imu() { return imu_; }
+    BoardImu& imu() { return imu_; }
     HallEncoder& left_encoder() { return left_encoder_; }
     HallEncoder& right_encoder() { return right_encoder_; }
     TB6612& wheel_motor() { return wheel_motor_; }
@@ -52,7 +52,7 @@ public:
 
 private:
     LkUart<> command_uart_;
-    MPU6050 imu_;
+    BoardImu imu_;
     HallEncoder left_encoder_;
     HallEncoder right_encoder_;
     TB6612 wheel_motor_;

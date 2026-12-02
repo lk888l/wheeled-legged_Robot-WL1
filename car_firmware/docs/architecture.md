@@ -21,7 +21,9 @@ flowchart LR
     Gate -->|失败或缺少必要模块| Safe["PWM=0 / 舵机停止"]
     Status --> Heartbeat["Heartbeat<br/>PC13 状态模式"]
 
-    IMU["MPU6050<br/>I2C1"] --> Motion["MotionControl task"]
+    IMU["ICM-42688-P<br/>I2C1"] --> Axes["BoardImu<br/>机体轴映射"]
+    Axes --> Fusion["VQF<br/>100 Hz"]
+    Fusion --> Motion["MotionControl task"]
     Encoders["TIM2 / TIM3<br/>quadrature encoders"] --> Motion
     Targets --> Motion
     Motion --> Motor["TB6612<br/>TIM1 PWM"]
@@ -105,7 +107,7 @@ sequenceDiagram
 | bit | 模块 | 成功条件 |
 | ---: | --- | --- |
 | 0 | command-uart | USART1 receive-to-idle DMA 成功启动 |
-| 1 | imu-mpu6050 | I2C 事务成功且 WHO_AM_I 为 `0x68` |
+| 1 | imu-icm42688p | 在七位地址 `0x68` 或 `0x69` 读到 `WHO_AM_I = 0x47`，成功复位并校验配置 |
 | 2 | left-encoder | TIM2 encoder interface 成功启动 |
 | 3 | right-encoder | TIM3 encoder interface 成功启动 |
 | 4 | wheel-motor | TIM1 两个 PWM channel 均成功启动 |
@@ -114,7 +116,7 @@ sequenceDiagram
 | 7 | radio-nrf24 | SPI 配置完成且 RF_CH/SETUP_AW 回读匹配 |
 
 定时器步骤只能证明 MCU 外设可用，不能检测没有识别/反馈信号的板外电机、编码器
-或舵机是否真实连接。MPU6050 和 nRF 有可验证身份/寄存器；默认关闭 nRF 时，
+或舵机是否真实连接。ICM-42688-P 和 nRF 有可验证身份/寄存器；默认关闭 nRF 时，
 缺少 IMU 的失败位图为 `0x02`。启用 nRF 且两者均缺失时才会得到 `0x82`。
 
 安全门控要求控制必需硬件、Heartbeat 创建成功，并且
@@ -177,7 +179,7 @@ classDiagram
 
 实际创建的是 `MotionControlTask`，保留原串级 PID 算法。每 10 ms：
 
-1. 读取 MPU6050，经 VQF 得到 Roll、Pitch、Yaw，并检查姿态和角速度有限；
+1. 读取 ICM-42688-P 的最新六轴样本，转换到机体坐标系，经 VQF 得到 Roll、Pitch、Yaw，并检查姿态和角速度有限。
 2. 按重心基准和左右腿平均目标高度计算俯仰偏置，横滚叠加独立 `rollbias`，检查连续 500 ms 的启动门控；
 3. 使用运行时参数更新姿态 PID（自动 Kp 或命令指定的固定 Kp）；
 4. 组合直行和差速 PWM，限幅后写入 TB6612。
@@ -304,7 +306,9 @@ MotionControl 的休眠、I2C、VQF、PID 和日志均不在临界区内。临�
 | `Application/RuntimeStatus` | 系统状态、安全许可和 ST-Link 可观测变量 |
 | `Bsp/BoardHardware` | HAL 句柄/引脚绑定、设备所有权和统一安全输出 |
 | `Bsp/HardwareModule` | 稳定模块 ID、日志名称、模块数量和必要硬件位图 |
-| `MPU6050` / `vqf` | I2C 采样、量程换算、姿态融合 |
+| ICM-42688-P 驱动 | I²C 探测和寄存器配置、六轴连续读取、量程换算 |
+| `Bsp/BoardImu` | 定义模块到机体的轴映射，连接采样与姿态融合 |
+| `vqf` | 以机体系角速度（rad/s）和加速度（m/s²）估计六轴姿态与陀螺仪零偏 |
 | `HallEncoder` | 定时器正交编码、累计计数、RPM 换算 |
 | `TB6612` | PWM、方向和死区 |
 | `Servo` | 物理角度到脉宽、软件定时器平滑 |

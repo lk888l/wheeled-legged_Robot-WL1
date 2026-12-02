@@ -17,11 +17,7 @@ namespace bsp {
 
 BoardHardware::BoardHardware()
     : command_uart_(&huart1),
-      imu_(&hi2c1,
-           {MPU6050::GyroRange_t::G1000,
-            MPU6050::AccRange_t::A4,
-            static_cast<uint16_t>(MPU6050::ms_toHZ(10)),
-            {0, 0, 0}}),
+      imu_(&hi2c1),
       left_encoder_(&htim2, HallEncoder::InitConfig_t{7, 50, 4, 50}),
       right_encoder_(&htim3, HallEncoder::InitConfig_t{7, 50, 4, 50}),
       wheel_motor_(TB6612::InitConfig_t{
@@ -54,7 +50,6 @@ BoardHardware::BoardHardware()
              GPIOA,
              GPIO_PIN_12)
 {
-    // VQF estimates bias from this sensor; do not inject another board's offsets.
     wheel_motor_.setDirection_Cfg(static_cast<uint8_t>(TB6612::OutPort::B),
                                   TB6612::Direction::Negative);
     left_servo_.setLimit(0.0F, 50.0F);
@@ -76,7 +71,7 @@ std::array<std::uint32_t, 3U> BoardHardware::unique_id() const
 
 bool BoardHardware::initialize_imu()
 {
-    return imu_.Init();
+    return imu_.initialize();
 }
 
 bool BoardHardware::initialize_left_encoder()

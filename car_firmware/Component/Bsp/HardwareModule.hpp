@@ -37,7 +37,7 @@ constexpr const char* module_name(HardwareModuleId id)
 {
     switch (id) {
     case HardwareModuleId::command_uart: return "command-uart";
-    case HardwareModuleId::imu: return "imu-mpu6050";
+    case HardwareModuleId::imu: return "imu-icm42688p";
     case HardwareModuleId::left_encoder: return "left-encoder";
     case HardwareModuleId::right_encoder: return "right-encoder";
     case HardwareModuleId::wheel_motor: return "wheel-motor";

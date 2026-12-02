@@ -2,6 +2,7 @@
 
 #include "AppTask.hpp"
 #include "Button.hpp"
+#include "ImuAttitude.hpp"
 
 namespace app::task_config {
 
@@ -11,7 +12,7 @@ inline constexpr AppTaskConfig servo{TaskId::servo_control, "ServoControl", 256U
 inline constexpr AppTaskConfig motion{TaskId::motion_control, "MotionControl", 2500U, 29U};
 inline constexpr AppTaskConfig button{TaskId::button, "ButtonA0", 128U, 1U};
 
-inline constexpr TickType_t motion_period = pdMS_TO_TICKS(10U);
+inline constexpr TickType_t motion_period = pdMS_TO_TICKS(bsp::kImuSamplePeriodMs);
 inline constexpr TickType_t remote_timeout = pdMS_TO_TICKS(500U);
 inline constexpr TickType_t uart_frame_timeout = pdMS_TO_TICKS(300U);
 inline constexpr TickType_t button_period = pdMS_TO_TICKS(5U);

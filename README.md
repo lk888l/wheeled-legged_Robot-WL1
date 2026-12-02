@@ -23,7 +23,7 @@ wheeled-legged_Robot-WL1/
 
 | 目录 | 主要内容 | 入口 |
 | --- | --- | --- |
-| `car_firmware/` | MPU6050、编码器、串级 PID、电机、舵机、蓝牙遥控和串口调参 | [小车固件 README](car_firmware/README.md) |
+| `car_firmware/` | ICM-42688-P、编码器、串级 PID、电机、舵机、蓝牙遥控和串口调参 | [小车固件 README](car_firmware/README.md) |
 | `hardware/` | PCB Gerber 打板压缩包和硬件原理图 PDF | [硬件资料](#硬件资料) |
 | `simulation/` | Python/MATLAB LQR 参数计算，以及四连杆腿部运动学可视化 | 本文“仿真工具”一节 |
 | `vofa_host_tools_cfg/` | VOFA+ 命令组 `vofa.cmds.json` 和窗口布局 `vofa_tab.json` | 本文“VOFA+ 调参配置”一节 |

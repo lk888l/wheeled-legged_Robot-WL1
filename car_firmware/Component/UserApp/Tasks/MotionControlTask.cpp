@@ -32,7 +32,7 @@ void MotionControlTask::run()
     uint32_t last_motion_command_tick{};
     //sensor
     auto& imu = board_.imu();
-    MPU6050::EulerAngle angle{};
+    bsp::EulerAngles angle{};
     double gyro[3]{};
     auto& left_encoder = board_.left_encoder();
     auto& right_encoder = board_.right_encoder();

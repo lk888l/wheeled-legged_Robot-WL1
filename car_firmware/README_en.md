@@ -3,7 +3,7 @@
 [中文](README.md) | [English](README_en.md) | [Back to project README](../README_en.md)
 
 `car_firmware` is the vehicle-side firmware for the WL1 wheeled-legged robot. It
-targets the STM32F411CEU6. The firmware reads the MPU6050 and the left and right
+targets the STM32F411CEU6. The firmware reads the ICM-42688-P and the left and right
 wheel encoders, runs cascaded PID control, drives two DC motors through a TB6612
 and two leg servos, and receives remote commands over a Bluetooth UART, with optional nRF24L01+ support.
 
@@ -161,7 +161,7 @@ remaining initialization steps still run.
 ## Startup Safety and PC13 Heartbeat
 
 After the scheduler starts, `AppBootstrap` calls `CPP_Main()`. The entry point in
-`Component/UserApp/main.cpp` explicitly initializes command UART, MPU6050, left
+`Component/UserApp/main.cpp` explicitly initializes command UART, ICM-42688-P, left
 encoder, right encoder, wheel-motor PWM, left servo, and right servo in that
 order. The optional nRF24L01+ is initialized last only when `WL1_ENABLE_NRF24=ON`
 and is skipped by default. Each call records and logs its result, followed by a
@@ -194,7 +194,7 @@ Use the following sequence to narrow down faults safely:
 
 1. Disconnect motor power or raise the wheels off the ground, and power only the logic circuitry and ST-Link;
 2. Confirm that USART1 receives the startup log;
-3. Run `showimu -y` and verify that the attitude values remain stable while the robot is stationary;
+3. Run `control off` and `showimu -y`. Check that roll and pitch settle at rest, then pitch and roll the vehicle separately to verify each axis and its sign. Run `showimu -n`, keep wheel motor power disconnected, and run `control on` with the vehicle in its balance pose for the following checks.
 4. Run `showrpm -y`, turn each wheel by hand, and confirm that both encoders respond;
 5. Power the servos and use `legheight 44.5` to check the direction and mechanical limits on both sides;
 6. Connect the Bluetooth client, send a motion command with zero velocity, steering, and roll, then use `controlstate` to check the targets;
@@ -222,20 +222,24 @@ for the PCB fabrication archive and schematic PDF.
 PA15 is not the usual default USART1_TX pin. When connecting a serial adapter,
 follow this table and `Core/Src/usart.c`.
 
-### MPU6050
+### ICM-42688-P
 
-| Signal | MCU pin | Parameters |
-| --- | --- | --- |
-| SCL | PB6 | I2C1, 400 kHz |
-| SDA | PB7 | I2C1, 400 kHz |
-| Address | — | 7-bit `0x68` (the driver uses the left-shifted value `0xD0`) |
+U3 on page 1 of the schematic is the GY-521 header. **Pin 1 supplies +5 V.** Wire the replacement by its signal labels. The ICM-42688-P chip accepts 1.71–3.6 V on both VDD and VDDIO. Use the original +5 V supply only if the breakout explicitly accepts a 5 V input and its host-side I²C levels are 3.3 V. [WL1 schematic](../hardware/wheeled-legged_Robot-WL1-schematics.pdf) · [TDK datasheet, pages 20–21](https://product.tdk.com/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf#page=20)
 
-The current configuration uses a ±1000 °/s gyroscope range, a ±4 g accelerometer
-range, and VQF for attitude fusion. DLPF=0 and SMPLRT_DIV=9 retain 800 Hz sensor
-register updates; the host reads and advances VQF at 100 Hz (10 ms).
-Ordinary `control off` keeps the estimator running with actuators disabled.
-`control on` retains the learned bias and still requires the 500 ms startup gate.
-Installation and exclusive maintenance can still pause sampling.
+| Breakout signal | WL1 connection |
+| --- | --- |
+| VDD / 3V3 | For a 3.3 V module, use the board's 3V3 rail |
+| GND | U3 pin 2, common ground with the MCU |
+| SCL / SCLK | U3 pin 3, PB6, I²C1 at 400 kHz |
+| SDA / SDI | U3 pin 4, PB7, I²C1 at 400 kHz |
+| CS | Connect to 3.3 V (module VDDIO) for I²C |
+| SDO / AD0 | Tie to GND for the 7-bit address `0x68` or VDDIO for `0x69`. A breakout address strap can supply this level. |
+
+PB6 and PB7 use open-drain mode with internal pull-ups disabled. Check that pull-ups on the module or bus connect SDA and SCL to 3.3 V. The firmware polls the sensor, so the INT pin can stay disconnected.
+
+The driver probes both addresses and checks that `WHO_AM_I` (register `0x75`) returns `0x47`. Both sensors update at 1 kHz, with ranges of ±1000 °/s for the gyroscope and ±4 g for the accelerometer. Every 10 ms the host reads the latest six-axis sample in a single 12-byte burst. The driver passes a 5 ms timeout to the HAL read and write calls. VQF updates at 100 Hz and estimates gyro bias online.
+
+`kBodyAxes` lists the sensor axes corresponding to body X, Y and Z. The default `{1, 2, 3}` assumes the replacement sensor's positive axes match the original body frame. For a rotated mounting, change the order and signs to match the physical orientation and preserve a right-handed frame. Disconnect motor power, run `control off` and `showimu -y`, and check pitch and roll separately for axis and sign. `control on` retains the estimated bias and reapplies the 500 ms stability gate. [Board axis mapping](Component/Bsp/BoardImu.cpp)
 
 ### Motors and Encoders
 
@@ -348,7 +352,7 @@ car_firmware/
 │   ├── Application/               # Initialization report, AppTask, runtime status
 │   ├── Bsp/                       # Board facade, stable module IDs and names
 │   ├── HardWare/
-│   │   ├── IMU/                  # MPU6050 and VQF
+│   │   ├── IMU/                  # ICM-42688-P driver and VQF
 │   │   ├── Motor/                # Encoders, TB6612, and servos
 │   │   ├── OLED/                 # OLED driver, currently unused
 │   │   └── Telecontrol/          # nRF24L01+ driver

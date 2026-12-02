@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdint>
 
-// Angles retain the MPU6050/body convention used by the balance controller.
+// Angles use the body frame of the balance controller.
 // Pitch is already corrected by the current, height-dependent balance bias.
 // Roll is already corrected by the independent roll midpoint calibration.
 class BalanceStartupGate {

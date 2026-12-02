@@ -39,7 +39,7 @@ MISO 悬空或寄存器值不匹配时，`radio-nrf24` 仍会报告失败。
 | --- | --- |
 | 无任何日志、LED 不翻转 | 供电、BOOT0、复位、时钟、HardFault、镜像地址 |
 | `[task][FAIL] ...` | 32 KiB FreeRTOS heap、任务栈、重复创建对象 |
-| `[init][FAIL] imu-mpu6050` | PB6/PB7、0x68 地址、上拉、电源和共地 |
+| `[init][FAIL] imu-icm42688p` | 检查 PB6/SCL、PB7/SDA、3.3 V 上拉和共地。CS 接 VDDIO，SDO/AD0 按模块跳线固定为低或高。两个候选地址中须有一个在 `0x75` 返回 `0x47` |
 | IMU 值跳变或缓慢漂移 | 安装方向、振动、陀螺零偏、采样周期 |
 | 手转轮子但 RPM 为 0 | TIM2/TIM3 引脚、编码器供电、相线和计数器 |
 | 电机一上电就全速 | 反馈符号、Pitch 偏置、编码器左右映射、PWM 方向 |
@@ -55,25 +55,25 @@ MISO 悬空或寄存器值不匹配时，`radio-nrf24` 仍会报告失败。
 
 ## IMU 排查
 
-执行：
+原板 U3 的 1 脚是 +5 V。按替换模块的供电规格和丝印接线，确认 CS 和两根 I²C 上拉均接 3.3 V。驱动在 `0x68`、`0x69` 探测 ICM-42688-P 并核对芯片身份。[ICM-42688-P 接线表](../README.md#icm-42688-p)
+
+断开电机功率，在串口执行以下命令。
 
 ```text
+control off
 showimu -y
 ```
 
-静止放置时 Roll/Pitch 应稳定，Yaw 可以随时间漂移。分别绕各轴缓慢转动车体，
-确认符号和安装坐标系与控制算法一致，然后执行：
+静止放置时 Roll/Pitch 应稳定，六轴融合的 Yaw 可以随时间漂移。分别俯仰和侧倾车身，确认 Pitch 和 Roll 的轴与正负方向。如果两轴互换或反向，在 `BoardImu.cpp` 中调整 `kBodyAxes`，重新构建并重复检查。确认后停止连续输出。
 
 ```text
 showimu -n
 ```
 
-当前使用 VQF 在线估计陀螺零偏，旧版本的固定补偿 `(2.5, 0.7, 0.9)` 已移除。
-可以先 `control off` 静置，让姿态和零偏估计继续收敛，再恢复控制。
-若修改 IMU 后出现平衡振荡，应同时检查滤波延迟、寄存器更新率和融合是否在使能时
-重置；PID 数值相同不代表反馈时序相同。见 [平衡回归记录](balance-regression-2026-09-19.md)。
+`control off` 时 VQF 继续在线估计陀螺零偏，可让车身保持静止，待姿态稳定后再恢复控制。
+若更换 IMU 后出现振荡，先核对轴向和符号，再检查传感器滤波延迟、1 kHz 寄存器更新率及 10 ms 控制周期。
 
-更换 MPU6050 或机械安装后应重新检查姿态及平衡基准。`anglebias <值>` 设置最小腿高的持久运行时
+更换 ICM-42688-P 或调整安装方向后应重新检查姿态及平衡基准。`anglebias <值>` 设置最小腿高的持久运行时
 基准，`anglebias` 查询基准和实际补偿值；执行 `save` 后重启恢复已保存基准；无有效记录时使用 9.5° 默认值。
 使用 `controlstate` 区分控制任务已运行和姿态已满足启动门控。
 
@@ -232,8 +232,8 @@ p/x g_app_task_failed_mask
 p g_app_control_enabled
 ```
 
-仅连接主控板时，MPU6050（bit 1）和 nRF24L01+（bit 7）应检测失败，因此典型
-`g_app_hardware_failed_mask` 为 `0x82`，状态为 `initialization_failed`（数值 3），
+仅连接主控板时，默认构建中缺少 ICM-42688-P 对应 bit 1，`g_app_hardware_failed_mask` 为 `0x02`。
+启用 nRF 且两个模块均未连接时，bit 7 也会置位，失败位图为 `0x82`。两种情况下状态均为 `initialization_failed`（数值 3），
 `g_app_control_enabled` 必须为 0。编码器、电机和舵机步骤只能验证 MCU 定时器
 是否成功启动，无法在没有反馈/识别引脚的情况下判断板外器件是否物理存在。
 
