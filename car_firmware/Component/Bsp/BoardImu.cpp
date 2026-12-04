@@ -7,9 +7,15 @@
 
 namespace {
 
-// Each entry selects a signed sensor axis for body X, Y, Z respectively.
-// For example, {2, -1, 3} means body X = sensor Y and body Y = -sensor X.
-constexpr std::array<int, 3> kBodyAxes{1, 2, 3};
+// Installed ICM-42688-P: body X (forward), Y (left), Z (up), in sensor axes.
+constexpr std::array<int, 3> kBodyAxes{-2, 1, 3};
+
+VQFParams icm42688FusionParameters()
+{
+    VQFParams params;
+    params.tauAcc = 1.0; // seconds
+    return params;
+}
 
 constexpr bool isRightHanded(std::array<int, 3> axes)
 {
@@ -43,7 +49,7 @@ std::array<vqf_real_t, 3> toBodyFrame(const std::array<double, 3>& sensor)
 namespace bsp {
 
 BoardImu::BoardImu(I2C_HandleTypeDef* bus)
-    : sensor_(bus), fusion_(kImuSamplePeriodMs / 1000.0)
+    : sensor_(bus), fusion_(icm42688FusionParameters(), kImuSamplePeriodMs / 1000.0)
 {}
 
 bool BoardImu::initialize()

@@ -28,6 +28,7 @@ The current runtime path uses STM32 HAL, FreeRTOS, and C++23:
 
 Further reading:
 
+- [Bluetooth OTA](docs/bluetooth-ota.md) (Chinese). Install the loader once with ST-Link, hold PA0 during reset, then send the generated `.ota` package with `python tools/wl1_ota.py upload build/Release/WL1_F411CEU6.ota --ble ADDRESS`. Use `scan` to find a ZX-D30 or `--port COM5` for a paired SPP module.
 - [Software architecture](docs/architecture.md): startup flow, tasks, control loops, and concurrency model;
 - [Command reference](docs/commands.md): serial/wireless commands, default parameters, and tuning sequence;
 - [Debugging and troubleshooting](docs/troubleshooting.md): power-on checks, common faults, and CubeMX regeneration checks.
@@ -59,6 +60,7 @@ connect directly. See [Bluetooth UART setup and validation](docs/bluetooth-uart.
 - CMake 3.28 or later;
 - Ninja, Make, or another CMake-supported build tool;
 - Arm GNU Toolchain with the `arm-none-eabi-` command prefix;
+- Python 3.9 or later for firmware packaging;
 - OpenOCD and an ST-Link for flashing and debugging;
 - STM32CubeMX (optional), required only when changing `.ioc` peripheral settings.
 
@@ -100,6 +102,7 @@ generators.
 
 Build outputs are placed in the selected build directory:
 
+- `WL1_F411CEU6.ota` for wireless application updates with saved settings retained;
 - `WL1_F411CEU6_update.hex/.bin`: application update, preserving saved parameters;
 - `WL1_F411CEU6_factory.hex/.bin`: first installation or factory reset, including a default parameter record;
 - `WL1_F411CEU6.elf`: application debugging/flashing, without parameter records;
@@ -230,16 +233,16 @@ U3 on page 1 of the schematic is the GY-521 header. **Pin 1 supplies +5 V.** Wir
 | --- | --- |
 | VDD / 3V3 | For a 3.3 V module, use the board's 3V3 rail |
 | GND | U3 pin 2, common ground with the MCU |
-| SCL / SCLK | U3 pin 3, PB6, I²C1 at 400 kHz |
-| SDA / SDI | U3 pin 4, PB7, I²C1 at 400 kHz |
-| CS | Connect to 3.3 V (module VDDIO) for I²C |
-| SDO / AD0 | Tie to GND for the 7-bit address `0x68` or VDDIO for `0x69`. A breakout address strap can supply this level. |
+| AD0 / MISO | U3 pin 3, PB6. The MCU enables a weak input pull-down for a default 7-bit address of `0x68`. A breakout that straps AD0 high uses `0x69`. |
+| SDA | U3 pin 4, PB7, I²C1_SDA (AF4) |
+| SCL | U3 pin 5, PB8, I²C1_SCL (AF4) |
+| CS | U3 pin 6, jumpered to 3.3 V (module VDDIO) to select I²C |
 
-PB6 and PB7 use open-drain mode with internal pull-ups disabled. Check that pull-ups on the module or bus connect SDA and SCL to 3.3 V. The firmware polls the sensor, so the INT pin can stay disconnected.
+I²C1 runs at 400 kHz. PB7 and PB8 use open-drain mode with internal pull-ups enabled. Use pull-ups to 3.3 V on the breakout or bus to meet the rise-time requirement at this speed. The firmware polls the sensor, so the INT pin can stay disconnected.
 
-The driver probes both addresses and checks that `WHO_AM_I` (register `0x75`) returns `0x47`. Both sensors update at 1 kHz, with ranges of ±1000 °/s for the gyroscope and ±4 g for the accelerometer. Every 10 ms the host reads the latest six-axis sample in a single 12-byte burst. The driver passes a 5 ms timeout to the HAL read and write calls. VQF updates at 100 Hz and estimates gyro bias online.
+The driver probes both 7-bit addresses, `0x68` and `0x69`. The tested breakout responded at `0x69` and returned `0x47` from `WHO_AM_I` (register `0x75`). Both sensors update at 1 kHz, with ranges of ±1000 °/s for the gyroscope and ±4 g for the accelerometer. Every 10 ms the host reads the latest six-axis sample in a single 12-byte burst. The driver passes a 5 ms timeout to the HAL read and write calls. VQF updates at 100 Hz, estimates gyro bias online, and uses a 1.0 s filter time constant (`tauAcc`) for accelerometer-based tilt correction.
 
-`kBodyAxes` lists the sensor axes corresponding to body X, Y and Z. The default `{1, 2, 3}` assumes the replacement sensor's positive axes match the original body frame. For a rotated mounting, change the order and signs to match the physical orientation and preserve a right-handed frame. Disconnect motor power, run `control off` and `showimu -y`, and check pitch and roll separately for axis and sign. `control on` retains the estimated bias and reapplies the 500 ms stability gate. [Board axis mapping](Component/Bsp/BoardImu.cpp)
+The measured mounting orientation gives `kBodyAxes = {-2, 1, 3}`. Body X points forward along sensor −Y, body Y points left along sensor +X, and body Z points up along sensor +Z. With motor power disconnected, run `control off` and `showimu -y`. Starting from the same pose, raising the nose decreases Pitch and raising the left side increases Roll. Repeat these two checks if the mounting orientation changes. Corrective wheel direction under power still needs verification. `control on` retains the estimated bias and reapplies the 500 ms stability gate. [Board axis mapping](Component/Bsp/BoardImu.cpp)
 
 ### Motors and Encoders
 

@@ -26,6 +26,12 @@
 必须在临界区外，最终 PWM 寄存器写入与保存互锁原子提交。主机测试不验证真实 BLE
 传输、STM32 Flash 时序或闭环负载。
 
+蓝牙 OTA 主机回归使用模拟 Flash，覆盖包边界、错板型、重发、擦写中断与提交标记。
+CTest 同时运行 Python 客户端测试，并通过二进制管道把客户端接到实际 C 协议解析器。
+要对构建出的 Release 包执行同一条完整传输，请在 `car_firmware` 中运行
+`python -B tests/check_ota_transfer.py build/host-Release/ota_protocol_test.exe build/Release/WL1_F411CEU6.ota`。
+实板检查步骤见[蓝牙 OTA 升级](../docs/bluetooth-ota.md)。
+
 ## 合并后板上复验步骤
 
 1. 按项目 README 准备设备：日常更新选 update 保留扇区 7，空片/其他固件首次安装选 factory；用 USART1/BLE 发送 `@params\n`。

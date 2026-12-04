@@ -39,7 +39,7 @@ MISO 悬空或寄存器值不匹配时，`radio-nrf24` 仍会报告失败。
 | --- | --- |
 | 无任何日志、LED 不翻转 | 供电、BOOT0、复位、时钟、HardFault、镜像地址 |
 | `[task][FAIL] ...` | 32 KiB FreeRTOS heap、任务栈、重复创建对象 |
-| `[init][FAIL] imu-icm42688p` | 检查 PB6/SCL、PB7/SDA、3.3 V 上拉和共地。CS 接 VDDIO，SDO/AD0 按模块跳线固定为低或高。两个候选地址中须有一个在 `0x75` 返回 `0x47` |
+| `[init][FAIL] imu-icm42688p` | 检查 U3 第 4 脚 SDA（PB7）、第 5 脚 SCL（PB8）、3.3 V 上拉和共地。第 6 脚 CS 飞线接 3.3 V。检查第 3 脚 AD0（PB6）电平，低电平对应 `0x68`，高电平对应 `0x69`。该地址应在寄存器 `0x75` 返回 `0x47` |
 | IMU 值跳变或缓慢漂移 | 安装方向、振动、陀螺零偏、采样周期 |
 | 手转轮子但 RPM 为 0 | TIM2/TIM3 引脚、编码器供电、相线和计数器 |
 | 电机一上电就全速 | 反馈符号、Pitch 偏置、编码器左右映射、PWM 方向 |
@@ -287,7 +287,7 @@ PA0 必须保留 `KEY_A0` 上拉输入及低有效配置，不开启 EXTI；PC13
 7. SPI/UART DMA 中断优先级仍为 5；
 8. TIM1/TIM2/TIM3/TIM9 的引脚、prescaler 和 period 未改变；TIM2/TIM3 的四路编码器
    输入保留上拉，两个定时器的 IC1Filter/IC2Filter 均为 15；
-9. I2C1 仍为 PB6/PB7、400 kHz；
+9. I2C1 配置为 PB8/SCL、PB7/SDA、AF4 开漏上拉、400 kHz。PB6 配置为 AD0 弱下拉输入。
 10. CMake 中 `Component/Application`、`Component/Bsp` 和 UserApp 的 include/source
     glob 仍完整；
 11. Debug 和 Release 都能完成编译、链接并生成 ELF/HEX/BIN。

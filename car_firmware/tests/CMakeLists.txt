@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(wl1_application_tests LANGUAGES CXX)
+project(wl1_application_tests LANGUAGES C CXX)
 
 # Leave room for MinGW's dependency-file suffix in deeply nested workspaces.
 if(WIN32)
@@ -45,6 +45,14 @@ function(add_wl1_test name)
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES TIMEOUT 20)
 endfunction()
+
+add_wl1_test(ota_protocol_test ../Bootloader/ota.c)
+target_include_directories(ota_protocol_test PRIVATE ../Bootloader)
+find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+add_test(NAME ota_client COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/test_wl1_ota.py")
+add_test(NAME ota_transfer COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/check_ota_transfer.py" $<TARGET_FILE:ota_protocol_test>)
+set_tests_properties(ota_transfer PROPERTIES TIMEOUT 20)
 
 add_wl1_test(button_test ../Component/Application/Button.cpp)
 add_wl1_test(button_event_queue_test)

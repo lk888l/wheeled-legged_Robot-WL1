@@ -28,6 +28,7 @@ STM32F411CEU6。固件读取 ICM-42688-P 和左右轮编码器，运行串级 PI
 
 - [软件架构](docs/architecture.md)：启动流程、任务、控制环和并发模型；
 - [蓝牙串口适配与验证](docs/bluetooth-uart.md)：接线、微信 BLE/SPP 区别、分帧协议与实测范围；
+- [蓝牙 OTA 升级](docs/bluetooth-ota.md)：首次安装、按住 PA0 进入维护、电脑上传固件和中断恢复。
 - [命令参考](docs/commands.md)：串口/无线命令、默认参数和调参顺序；
 - [PA0 按键](docs/button-a0.md)：事件时序、内存、业务接入及实时性边界；
 - [调试与故障排查](docs/troubleshooting.md)：上电检查、常见故障和
@@ -45,6 +46,7 @@ STM32F411CEU6。固件读取 ICM-42688-P 和左右轮编码器，运行串级 PI
 - CMake 3.28 或更新版本；
 - Ninja、Make 或其他 CMake 支持的构建工具；
 - Arm GNU Toolchain，命令前缀为 `arm-none-eabi-`；
+- Python 3.9 或更新版本，用于打包固件；
 - OpenOCD 和 ST-Link，用于烧录与调试；
 - STM32CubeMX（可选），仅在修改 `.ioc` 外设配置时需要。
 
@@ -85,6 +87,7 @@ ctest --test-dir build/host-tests --output-on-failure
 
 构建输出位于所选构建目录：
 
+- `WL1_F411CEU6.ota`：蓝牙升级包，只更新应用并保留调参；
 - `WL1_F411CEU6_update.hex/.bin`：日常更新，保留已保存参数；
 - `WL1_F411CEU6_factory.hex/.bin`：空片、其他固件转入或恢复出厂，包含默认参数记录；
 - `WL1_F411CEU6.elf`：调试和程序区烧录，不包含参数记录；
@@ -234,16 +237,16 @@ PA15 不是常见的 USART1_TX 默认引脚；接串口工具时应以本表和
 | --- | --- |
 | VDD / 3V3 | 对于 3.3 V 供电模块，从主板 3V3 取电 |
 | GND | U3 第 2 脚，与主控共地 |
-| SCL / SCLK | U3 第 3 脚，PB6，I²C1，400 kHz |
-| SDA / SDI | U3 第 4 脚，PB7，I²C1，400 kHz |
-| CS | 接 3.3 V（模块 VDDIO）以使用 I²C |
-| SDO / AD0 | 接 GND 选择七位地址 `0x68`，接 VDDIO 选择 `0x69`。可使用模块自带的地址跳线或电阻 |
+| AD0 / MISO | U3 第 3 脚，PB6。固件启用输入弱下拉，默认七位地址为 `0x68`。若模块将 AD0 拉高，地址为 `0x69` |
+| SDA | U3 第 4 脚，PB7，I²C1_SDA（AF4） |
+| SCL | U3 第 5 脚，PB8，I²C1_SCL（AF4） |
+| CS | U3 第 6 脚，飞线接 3.3 V（模块 VDDIO），选择 I²C |
 
-PB6/PB7 为开漏输出，固件关闭了内部上拉。确认模块板载或总线外接的 SDA/SCL 上拉接到 3.3 V。驱动轮询读取，INT 引脚无需连接。
+I²C1 配置为 400 kHz。PB7、PB8 均为开漏并启用内部上拉。模块或总线上的外部上拉应接到 3.3 V，以满足该速率的上升时间要求。驱动轮询读取，INT 引脚无需连接。
 
-驱动探测两个地址，并检查寄存器 `WHO_AM_I`（`0x75`）返回 `0x47`。陀螺仪和加速度计均以 1 kHz 更新，量程分别为 ±1000 °/s 和 ±4 g。主控每 10 ms 连续读取 12 字节的六轴数据，传给 HAL 的读写超时参数为 5 ms。VQF 按 100 Hz 更新并在线估计陀螺零偏。
+驱动探测 `0x68` 和 `0x69` 两个七位地址。本次换装的模块在 `0x69` 应答，实测寄存器 `WHO_AM_I`（`0x75`）返回 `0x47`。陀螺仪和加速度计均以 1 kHz 更新，量程分别为 ±1000 °/s 和 ±4 g。主控每 10 ms 连续读取 12 字节的六轴数据，传给 HAL 的读写超时参数为 5 ms。VQF 按 100 Hz 更新并在线估计陀螺零偏，加速度倾角修正的滤波时间常数 `tauAcc` 为 1.0 s。
 
-`kBodyAxes` 按机体 X、Y、Z 的顺序指定对应的传感器轴，默认 `{1, 2, 3}` 假定新模块的三个正轴与原机体坐标系一致。若模块旋转安装，按实际方向更改轴序和符号，保持右手坐标系。断开电机功率后用 `control off`、`showimu -y` 检查俯仰和侧倾时的轴与正负方向。`control on` 保留零偏估计，并重新经过 500 ms 稳定门控。[板级轴映射](Component/Bsp/BoardImu.cpp)
+当前模块的实测安装方向对应 `kBodyAxes = {-2, 1, 3}`。机体 X 向前、Y 向左、Z 向上，分别对应传感器的 −Y、+X、+Z。断开电机功率，执行 `control off` 和 `showimu -y`，从同一姿态分别抬起车头和车身左侧，可观察到抬车头时 Pitch 减小、抬左侧时 Roll 增大。更改模块安装方向后，应重新核对这两个动作。电机通电后的车轮纠偏方向仍待验证。`control on` 保留零偏估计，并重新经过 500 ms 稳定门控。[板级轴映射](Component/Bsp/BoardImu.cpp)
 
 ### 电机与编码器
 

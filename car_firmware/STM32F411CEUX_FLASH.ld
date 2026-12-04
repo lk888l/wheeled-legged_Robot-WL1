@@ -45,7 +45,9 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
   RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K
-  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 384K
+  BOOT     (rx)    : ORIGIN = 0x08000000,  LENGTH = 32K
+  OTA_HEADER (r)   : ORIGIN = 0x08008000,  LENGTH = 0x200
+  FLASH    (rx)    : ORIGIN = 0x08008200,  LENGTH = 352K - 0x200
   PARAMS   (r)    : ORIGIN = 0x8060000,   LENGTH = 128K
 }
 
@@ -56,12 +58,19 @@ __motion_params_end__ = ORIGIN(PARAMS) + LENGTH(PARAMS);
 /* Sections */
 SECTIONS
 {
+  /* Present in the complete SWD ELF, empty when linking the standalone application. */
+  .wl1_boot : { KEEP(*(.wl1_boot)) } >BOOT
+  .wl1_manifest : { KEEP(*(.wl1_manifest)) } >OTA_HEADER
+
   /* The startup code into "FLASH" Rom type memory */
   .isr_vector :
   {
     . = ALIGN(4);
     KEEP(*(.isr_vector)) /* Startup code */
-    . = ALIGN(4);
+    /* Keep the board ID and link address at a fixed offset for package validation. */
+    . = 0x200;
+    LONG(0x46314c57)
+    LONG(ADDR(.isr_vector))
   } >FLASH
 
   /* The program code and other data into "FLASH" Rom type memory */

@@ -1,7 +1,8 @@
 # 首次烧录、更新与参数保留
 
-STM32F411CEU6 的程序使用 `0x08000000..0x0805FFFF`（384 KiB，扇区 0–6），
-运动参数日志使用 `0x08060000..0x0807FFFF`（128 KiB，扇区 7）。
+扇区 0–1 存放常驻蓝牙引导程序，扇区 2–6 存放升级清单和应用（向量表在
+`0x08008200`），运动参数日志使用 `0x08060000..0x0807FFFF`（扇区 7）。
+已有 WL1 可用一次 `flash_update` 安装引导程序并保留调参。后续操作见[蓝牙 OTA 升级](bluetooth-ota.md)。
 
 ## 选择烧录方式
 
@@ -41,7 +42,8 @@ cmake --build build/Release --target flash_update
 
 | 文件 | 内容 / 用途 |
 | --- | --- |
-| `WL1_F411CEU6_update.hex`、`_update.bin` | 只有程序区，默认更新产物 |
+| `WL1_F411CEU6.ota` | 蓝牙发送工具使用的清单和应用体 |
+| `WL1_F411CEU6_update.hex`、`_update.bin` | ST-Link 使用的引导程序、清单和应用，保留调参 |
 | `WL1_F411CEU6_factory.hex` | 程序区 + 地址 `0x08060000` 的一条 84 字节默认记录 |
 | `WL1_F411CEU6_factory.bin` | 从 `0x08000000` 开始的连续镜像，中间空洞填 `0xFF`，总长 393300 字节 |
 | `WL1_F411CEU6_defaults.bin` | 构建中间产物，仅一条记录，不是完整固件 |

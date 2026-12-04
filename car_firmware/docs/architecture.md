@@ -44,9 +44,13 @@ PA0 → `ButtonTask` → 8 条固定事件队列 → `CommandServiceTask::handle
 
 ## 启动流程
 
+芯片复位后先执行常驻引导程序。PA0 按下或应用校验失败时进入蓝牙维护模式。
+正常启动路径如下图。
+
 ```mermaid
 sequenceDiagram
     participant Reset as Reset
+    participant Loader as OTA Bootloader
     participant C as Core/Src/main.c
     participant RTOS as FreeRTOS
     participant Boot as AppBootstrap
@@ -55,7 +59,8 @@ sequenceDiagram
     participant Report as InitializationReport
     participant Tasks as AppTask
 
-    Reset->>C: startup_stm32f411ceux.s
+    Reset->>Loader: 保持 PWM 为低，读取 PA0
+    Loader->>C: 校验 Flash，切换向量表与栈，进入应用 Reset_Handler
     C->>C: HAL_Init + 100 MHz clock
     C->>C: GPIO, DMA, UART, I2C, TIM, RTC（SPI 按配置启用）
     C->>RTOS: osKernelInitialize()
@@ -369,7 +374,8 @@ HAL 存储适配层。
 最终电机输出与反馈发布原子检查维护互锁，防止擦除与解锁交错。
 `control off` 也留下重置请求，连续 off/on 不能跳过稳定窗口。
 
-Flash 扇区 7 独立预留 128 KiB，程序链接区为 384 KiB。日志 v5 仍为 84 字节：
+Flash 扇区 7 独立预留 128 KiB。前 384 KiB 包含蓝牙引导程序、升级清单及从
+`0x08008200` 起的应用。日志 v5 仍为 84 字节：
 版本字低 16 位为 schema、高 16 位保存 0..1000 的死区；字段计数字低位为 15，
 bit16 表示固定 Kp，bit17 表示关闭自适应腿高，其余新增位拒绝；原序号字存储第 16 个浮点数
 `roll_bias` 的 IEEE754 位，CRC 覆盖该字段和元数据。日志按物理槽位置判定最新记录，不依赖序号。

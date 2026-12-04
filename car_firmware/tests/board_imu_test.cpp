@@ -46,17 +46,31 @@ int main()
     double gyro[3]{};
     const double roll = 19.0 * radians;
     const double pitch = -31.0 * radians;
-    sample_accel = {-gravity * std::sin(pitch),
-                    gravity * std::sin(roll) * std::cos(pitch),
+    // Sensor-frame gravity for the installed module at +19 roll and -31 pitch.
+    sample_accel = {gravity * std::sin(roll) * std::cos(pitch),
+                    gravity * std::sin(pitch),
                     gravity * std::cos(roll) * std::cos(pitch)};
     CHECK(imu.getEulerAngleGyro(angles, gyro));
     CHECK(std::abs(angles.Roll - 19.0) < 0.02);
     CHECK(std::abs(angles.Pitch + 31.0) < 0.02);
     sample_gyro = {0.23, -0.52, 0.76};
     CHECK(imu.getEulerAngleGyro(angles, gyro));
-    for (unsigned axis = 0; axis < 3; ++axis) {
-        CHECK(std::abs(gyro[axis] - sample_gyro[axis]) < 1e-6);
-    }
+    CHECK(std::abs(gyro[0] - 0.52) < 1e-6);
+    CHECK(std::abs(gyro[1] - 0.23) < 1e-6);
+    CHECK(std::abs(gyro[2] - 0.76) < 1e-6);
+
+    // Nose up: a half-g component along sensor -Y gives -30 degrees of pitch.
+    imu.resetFusion();
+    sample_accel = {0.0, -0.5 * gravity, std::sqrt(0.75) * gravity};
+    sample_gyro = {};
+    CHECK(imu.getEulerAngleGyro(angles, gyro));
+    CHECK(std::abs(angles.Pitch + 30.0) < 0.02 && std::abs(angles.Roll) < 0.02);
+
+    // Left side up: a half-g component along sensor +X gives +30 degrees of roll.
+    imu.resetFusion();
+    sample_accel = {0.5 * gravity, 0.0, std::sqrt(0.75) * gravity};
+    CHECK(imu.getEulerAngleGyro(angles, gyro));
+    CHECK(std::abs(angles.Roll - 30.0) < 0.02 && std::abs(angles.Pitch) < 0.02);
 
     // Half a second of rotation about the upright Z axis at 90 degrees/s.
     imu.resetFusion();

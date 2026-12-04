@@ -91,6 +91,7 @@ Configure and build the car firmware from the repository root using
 - CMake 3.28 or later;
 - Ninja;
 - Arm GNU Toolchain with the `arm-none-eabi-` tool prefix;
+- Python 3.9 or later for packaging firmware and sending [Bluetooth OTA updates](car_firmware/docs/bluetooth-ota.md);
 - OpenOCD and an ST-Link (required only for flashing or debugging);
 - STM32CubeMX (required only when editing `.ioc` files or regenerating peripheral code).
 

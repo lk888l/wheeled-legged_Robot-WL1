@@ -58,7 +58,7 @@ void MX_GPIO_Init(void)
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, BIN1_Pin|BIN2_Pin|O_SCL_Pin|CE_Pin
-                          |O_SDA_Pin|GPIO_PIN_8, GPIO_PIN_RESET);
+                          |O_SDA_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : PC13 */
   GPIO_InitStruct.Pin = GPIO_PIN_13;
@@ -87,8 +87,8 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : O_SCL_Pin O_SDA_Pin PB8 */
-  GPIO_InitStruct.Pin = O_SCL_Pin|O_SDA_Pin|GPIO_PIN_8;
+  /*Configure GPIO pins : O_SCL_Pin O_SDA_Pin */
+  GPIO_InitStruct.Pin = O_SCL_Pin|O_SDA_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
@@ -99,6 +99,12 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(SPI2_IRQ_GPIO_Port, &GPIO_InitStruct);
+
+  /* U3 pin 3 selects the IMU address. Allow a breakout strap to override the pull-down. */
+  GPIO_InitStruct.Pin = IMU_AD0_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+  HAL_GPIO_Init(IMU_AD0_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : PB9 */
   GPIO_InitStruct.Pin = GPIO_PIN_9;

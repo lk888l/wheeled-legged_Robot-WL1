@@ -57,6 +57,8 @@ PCB 下单前请阅读压缩包中的 `PCB下单必读.txt`，并按其中说明
 
 ## 蓝牙遥控
 
+首次通过 ST-Link 安装引导程序后，可按住 PA0 复位，在电脑上通过 ZX-D30 或蓝牙虚拟串口上传 `.ota` 文件并保留调参。[蓝牙固件升级步骤](car_firmware/docs/bluetooth-ota.md)
+
 默认使用 ZX-D30 BLE 模块，经 USART1 接收遥控和调参命令，串口参数为
 `9600, 8-N-1`。模块 TXD 接 MCU PA10（RX），RXD 接 PA15（TX），GND 共地。
 nRF24L01+ 通道默认关闭（`WL1_ENABLE_NRF24=OFF`）。
@@ -83,6 +85,7 @@ nRF24L01+ 通道默认关闭（`WL1_ENABLE_NRF24=OFF`）。
 - CMake 3.28 或更新版本；
 - Ninja；
 - Arm GNU Toolchain，工具前缀为 `arm-none-eabi-`；
+- Python 3.9 或更新版本，用于固件打包；
 - OpenOCD 和 ST-Link（仅烧录或调试时需要）；
 - STM32CubeMX（仅修改 `.ioc` 或重新生成外设代码时需要）。
 

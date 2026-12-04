@@ -78,6 +78,8 @@ void Error_Handler(void);
 #define SPI2_IRQ_EXTI_IRQn EXTI15_10_IRQn
 #define O_SDA_Pin GPIO_PIN_3
 #define O_SDA_GPIO_Port GPIOB
+#define IMU_AD0_Pin GPIO_PIN_6
+#define IMU_AD0_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

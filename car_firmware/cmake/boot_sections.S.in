@@ -1,0 +1,6 @@
+/* Boot and manifest are programmed by SWD along with the normal application. */
+.section .wl1_boot,"a",%progbits
+.incbin "@boot_bin@"
+.section .wl1_manifest,"a",%progbits
+.incbin "@manifest_bin@"
+.section .note.GNU-stack,"",%progbits
